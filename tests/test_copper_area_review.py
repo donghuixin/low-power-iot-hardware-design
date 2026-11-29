@@ -40,7 +40,13 @@ class AreaReview(unittest.TestCase):
 
     def test_dead_end_branch(self):
         g = union_all([box(0, 0, 2, 4), box(1.9, .95, 6, 1.05)])
-        self.assertIn("narrow-extension-review", {d["rule"] for d in issues(board({"L1":[g]}, [pin("V", 1, 2)]))})
+        b = board({"L1":[g]}, [pin("V", 1, 2)])
+        tail, = [d for d in issues(b) if d["rule"] == "narrow-extension-review"]
+        self.assertTrue(tail["single_ended_without_contact"])
+        b["terminals"].append(pin("V", 5, 1, ref="TP5"))
+        tail, = [d for d in issues(b) if d["rule"] == "narrow-extension-review"]
+        self.assertEqual(tail["branch_contacts"], ["TP5"])
+        self.assertFalse(tail["single_ended_without_contact"])
 
     def test_via_only_cluster_is_floating(self):
         p = box(0,0,1,1)

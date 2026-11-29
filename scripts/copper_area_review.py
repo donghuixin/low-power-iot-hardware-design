@@ -59,6 +59,7 @@ def audit(board):
 
     parents = list(range(len(copper)))
     findings = []
+    contacts_by_piece = defaultdict(list)
 
     def root(i):
         while i != parents[i]:
@@ -74,7 +75,9 @@ def audit(board):
         if len(matches) != 1:
             findings.append(dict(rule="unresolved-contact", ref=owner, layer=layer, at_mm=at(point)))
             return None
-        return offsets[layer] + int(matches[0])
+        i = offsets[layer] + int(matches[0])
+        contacts_by_piece[i].append((owner, point))
+        return i
 
     for barrel in board["plated_links"]:
         contacts = barrel["contacts"]
@@ -156,9 +159,24 @@ def audit(board):
                 continue
             # Opening removes narrow branches. Ignore round-off at square or bevelled corners.
             restored = union_all(cores).buffer(radius)
-            for tip in polygons(geom.difference(restored.buffer(width))):
+            tips = polygons(geom.difference(restored.buffer(width)))
+            if not tips:
+                continue
+            # Attach each deep tip to its full thin branch. A second entry can
+            # be a current path through a narrow channel between wider lobes.
+            margin = width * .04
+            branches = polygons(geom.difference(restored.buffer(margin)))
+            tree = STRtree(branches)
+            collar = restored.buffer(1.6 * margin)
+            for tip in tips:
+                branch = max((branches[int(j)] for j in tree.query(tip, predicate="intersects")),
+                             key=lambda poly: poly.intersection(tip).area)
+                entries = [p for p in polygons(branch.intersection(collar)) if p.area > margin**2 * .01]
+                served = sorted({ref for ref, sample in contacts_by_piece[i] if branch.covers(sample)})
                 findings.append(dict(rule="narrow-extension-review", net=net, layer=layers[i],
-                                     width_mm=width, at_mm=at(tip.representative_point())))
+                                     width_mm=width, at_mm=at(tip.representative_point()),
+                                     branch_contacts=served, entry_count=len(entries),
+                                     single_ended_without_contact=len(entries) == 1 and not served))
     return {"layer_components": len(copper), "connected_components": len(clusters), "findings": findings}
 
 
