@@ -29,6 +29,22 @@ def duplicate_tracks(segs):
                 active.append((end, width))
 
 
+def width_steps(segs):
+    """Find simple two-track joints that deserve a source-object taper review (single net)."""
+    endpoints = defaultdict(list)
+    for layer, x, y, x2, y2, width, arc, *_ in segs:
+        if width <= 0 or (x == x2 and y == y2):
+            continue
+        for px, py in ((x, y), (x2, y2)):
+            endpoints[(layer, round(px, 6), round(py, 6))].append((width, arc))
+    for (layer, x, y), edges in endpoints.items():
+        if len(edges) != 2 or any(arc for _, arc in edges):
+            continue
+        narrow, wide = sorted(width for width, _ in edges)
+        if wide - narrow > 0.001:
+            yield {"layer": layer, "at_mm": [x, y], "widths_mm": [narrow, wide]}
+
+
 def merged_runs(intervals, min_overlap):
     """Reassemble collinear split tracks before looking for a shared span."""
     result = []
@@ -137,6 +153,7 @@ def main():
     cli = argparse.ArgumentParser(description="按网和层检查由原生导线重复覆盖的铜面积（需 Shapely 2）。")
     cli.add_argument("board", help=".kicad_pcb、copper-pack.json 或 plan.json")
     cli.add_argument("--net", action="append", help="指定网络，可重复。默认检查推定的电源与地网。")
+    cli.add_argument("--width-steps", action="store_true", help="同时定位普通电源导线两段拼接的变宽点，供源板渐变铜片检查")
     args = cli.parse_args()
     pack, _ = route_lint.load_any(args.board)
     nets = [route_lint.norm_net(n) for n in pack.get("nets", [])]
@@ -148,7 +165,7 @@ def main():
         from shapely import STRtree, union_all  # noqa: F401 (check optional dependency, including empty boards)
     except ImportError:
         cli.error("此面积检查需要 Shapely 2.x")
-    checked, suspects = [], []
+    checked, suspects, steps = [], [], []
     for net in nets:
         name = net["name"]
         cls = net.get("class") or route_lint.infer_class(name, net["pads"])[0]
@@ -159,11 +176,16 @@ def main():
         by_layer = defaultdict(list)
         for seg in net["segs"]:
             by_layer[seg[0]].append(seg)
+        if args.width_steps:
+            steps.extend(dict(net=name, **s) for s in width_steps(net["segs"]))
         for layer, segs in by_layer.items():
             for suspect in overdraw_clusters(segs):
                 suspects.append({"net": name, "layer": layer, **suspect})
-    print(json.dumps({"checked_nets": checked, "review_clusters": suspects}, ensure_ascii=False, indent=2))
-    return int(bool(suspects))
+    result = {"checked_nets": checked, "review_clusters": suspects}
+    if args.width_steps:
+        result["source_width_steps"] = steps
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return int(bool(suspects or steps))
 
 
 if __name__ == "__main__":

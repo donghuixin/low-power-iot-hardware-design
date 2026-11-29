@@ -44,6 +44,20 @@ def min_clearance(path):
     return best
 
 
+class SourceTapers(unittest.TestCase):
+    def test_width_changes_with_intervening_short_track(self):
+        from power_copper import width_steps
+        path = [(0,0,0,1,0,1.2,False), (0,2,0,1,0,0.2,False), (0,2,0,3,0,1.2,False)]
+        self.assertEqual(sorted(r["at_mm"] for r in width_steps(path)), [[1,0], [2,0]])
+        branch = (0,1,0,1,1,0.2,False)
+        self.assertEqual([r["at_mm"] for r in width_steps(path + [branch])], [[2,0]])
+
+    def test_equal_width_and_different_layers(self):
+        from power_copper import width_steps
+        lines = [(0,0,0,1,0,1.2,False), (0,1,0,2,0,1.2,False), (1,2,0,3,0,0.2,False)]
+        self.assertEqual(list(width_steps(lines)), [])
+
+
 class PowerCopper(unittest.TestCase):
     def test_duplicate_track_gate(self):
         first = [0, 0, 0, 1, 0, 0.2, False]
