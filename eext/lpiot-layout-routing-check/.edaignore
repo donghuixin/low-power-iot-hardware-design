@@ -2,6 +2,7 @@
 /.husky/
 /.vscode/
 /build/
+/release/
 /config/
 /coverage/
 /node_modules/

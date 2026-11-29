@@ -44,6 +44,60 @@ def min_clearance(path):
     return best
 
 
+class PowerCopper(unittest.TestCase):
+    def test_duplicate_track_gate(self):
+        first = [0, 0, 0, 1, 0, 0.2, False]
+        normal = [first, [0, 1, 0, 2, 0, 0.2, False], [1, 0, 0, 1, 0, 0.2, False]]
+        narrower = [0, 0.75, 0, 0.25, 0, 0.1, False]
+        wider = [0, 0.25, 0, 0.75, 0, 0.4, False]
+        for segs, expected in [(normal, 0), (normal + [first, [0, 1, 0, 0, 0, 0.2, False]], 1),
+                               (normal + [narrower], 1), (normal + [wider], 0)]:
+            rep = R.analyze({"layers": ["F.Cu", "B.Cu"], "nets": [{"name": "SDA", "segs": segs}]})
+            self.assertEqual(rep["gate"]["RTG-13"], expected)
+
+    def test_compact_overdraw(self):
+        try:
+            from shapely import union_all
+        except ImportError:
+            self.skipTest("area check requires Shapely 2")
+        from power_copper import overdraw_clusters
+        straight = [[0, j / 4, 0, (j + 1) / 4, 0, 0.2, False] for j in range(40)]
+        self.assertFalse(list(overdraw_clusters(straight)))
+        loops = []
+        for j in range(10):
+            edge = 0.5 + 0.015 * j
+            pts = [(0, 0), (edge, 0), (edge, edge), (0, edge), (0, 0)]
+            loops.extend([0, *a, *b, 0.12, False] for a, b in zip(pts, pts[1:]))
+        self.assertGreater(list(overdraw_clusters(loops))[0]["ratio"], 1.2)
+
+    def check(self, segs, name="VDD"):
+        rep = R.analyze({"layers": ["F.Cu", "B.Cu"], "nets": [{"name": name, "segs": segs, "zone": True}]})
+        return [v for v in rep["violations"] if v["rule"] == "RTW-11"]
+
+    def test_split_reversing_power_fill(self):
+        lanes = []
+        for j in range(4):
+            y = 0.2 * j
+            xs = list(range(6))
+            if j % 2:
+                xs.reverse()
+            lanes.extend([[0, a, y, b, y, 0.25, False] for a, b in zip(xs, xs[1:])])
+            if j < 3:
+                lanes.append([0, xs[-1], y, xs[-1], y + 0.2, 0.25, False])
+        self.assertEqual(self.check(lanes)[0]["sev"], "P0")
+        self.assertFalse(self.check(lanes, "USB_DP"))
+
+    def test_separate_branches_and_real_copper(self):
+        straight = [[0, 0, j * 0.9, 5, j * 0.9, 0.25] for j in range(4)]
+        self.assertFalse(self.check(straight))
+        self.assertFalse(self.check([[0, 0, 0, 10, 0, 2]]))
+        self.assertFalse(self.check([]))
+        staggered = [[0, j * 3, j * 0.2, j * 3 + 4, j * 0.2, 0.25] for j in range(4)]
+        self.assertFalse(self.check(staggered))
+        mixed_layers = [[j % 2, 0, j * 0.2, 5, j * 0.2, 0.25] for j in range(4)]
+        self.assertFalse(self.check(mixed_layers))
+
+
 class Geometry(unittest.TestCase):
     def test_octilinear(self):
         self.assertTrue(R.is_octi(3, 0) and R.is_octi(0, -2) and R.is_octi(1.5, 1.5) and R.is_octi(-2, 2))

@@ -7,7 +7,7 @@ RTS（间距）、RTY（层），评分项 VF-16…26；走线原则（就近 RT
 
   python route_lint.py lint board.kicad_pcb [--constraints c.json] [-o report.md] [--json report.json]
   python route_lint.py lint copper-pack.json [...]          # extract_copper.py 生成的铜皮数据包
-  python route_lint.py gate plan.json                       # 写入 EDA 之前的闸门：只查方向、锐角和锐角分支
+  python route_lint.py gate plan.json                       # 写入前检查方向、拐角、分支及电源密排轨迹
   python route_lint.py constraints board.kicad_pcb [--layers 4] [-o constraints.json] [--dru routing.kicad_dru]
   python route_lint.py order board.kicad_pcb                # 按布线优先级给出推荐布线顺序
 
@@ -19,6 +19,7 @@ plan.json 的格式见 references/16-routing-constraints.md 第 6 节。
 import argparse
 import json
 import math
+from power_copper import POWER_CLASSES, duplicate_tracks, parallel_track_bands
 import re
 import statistics
 import sys
@@ -655,6 +656,14 @@ def analyze(pack, cons=None):
         routed = 0.0
         for l in sorted({s[0] for s in n["segs"]}):
             segs = [s for s in n["segs"] if s[0] == l]
+            for at in duplicate_tracks(segs):
+                ctx.add("RTG-13", "P0", name, l, at, "同网同层的共线导线被等宽或更宽的导线全长覆盖。去除冗余线并复核连接。")
+            if cls in POWER_CLASSES:
+                for at in parallel_track_bands(segs):
+                    if not ctx.exempted("RTW-11", *at):
+                        ctx.add("RTW-11", "P0", name, l, at,
+                                "密排同网轨迹疑似代替面铜。检查原生对象，改用绑定网络的铜区或直接宽线。", metric="VF-26")
+                        break
             g = Graph(segs, n["pads"], n["vias"], l)
             check_graph(ctx, g, name, cls, rules, stats)
             nchains += len([c for c in g.chains if not c["arc"]])
@@ -847,7 +856,8 @@ def analyze(pack, cons=None):
     grade = "不通过（有 P0）" if has_p0 else ("优秀" if score >= 90 else "合格" if score >= 75 else "需返工" if score >= 60 else "不合格")
     v.sort(key=lambda x: (SEV_ORDER[x["sev"]], x["rule"], str(x.get("net"))))
     return {"kind": "routing-report", "version": 1, "score": score, "grade": grade, "pass": not has_p0,
-            "gate": {"RTG-01": n16 - cnt({"RTG-10"}), "RTG-02/03/04": n17},
+            "gate": {"RTG-01": n16 - cnt({"RTG-10"}), "RTG-02/03/04": n17,
+                     "RTG-13": cnt({"RTG-13"}), "RTW-11": cnt({"RTW-11"})},
             "metrics": m, "violations": v, "pairs": pairs, "stats": {k: (round(statistics.mean(x), 3) if x else 0) if isinstance(x, list) else x for k, x in stats.items()}, "classes": classes, "confirm": conf, "nets": per_net}
 
 
@@ -1086,10 +1096,10 @@ def main(argv=None):
                 print("闸门：不通过（超出能力边界）\n" + "\n".join(f"  · {m}" for m in scope))
                 return 3
         rep = analyze(pack, cons)
-        block = [x for x in rep["violations"] if x["rule"] in ("RTG-01", "RTG-02", "RTG-03", "RTG-04")]
+        block = [x for x in rep["violations"] if x["rule"] in ("RTG-01", "RTG-02", "RTG-03", "RTG-04", "RTG-13", "RTW-11")]
         for x in block:
             print(f"拦截 {x['rule']} {x.get('net')} L{(x.get('layer') or 0) + 1} {x.get('at')}: {x['msg']}")
-        print(f"闸门：{'不通过，' + str(len(block)) + ' 处任意角度、锐角或直角，先用 route_fix.py 修复' if block else '通过'}")
+        print(f"闸门：{'不通过，按上方规则修复 ' + str(len(block)) + ' 项' if block else '通过'}")
         return 1 if block else 0
     if a.cmd == "order":
         import route_principles as RP

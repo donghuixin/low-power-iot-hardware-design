@@ -7,6 +7,7 @@ import type { Chain } from './graph';
 import type { Board, ClassRule, Constraints, Net, Violation } from './model';
 import { angleBetween, dist, hypot, isOcti, mean, octiDev, octMst, padAxis, pointInPoly, pstdev, ptInPad, ptSeg, round, segLen, SIN1, TURN_TOL } from './geom';
 import { Graph } from './graph';
+import { duplicateTracks, parallelTrackBands } from './power-copper';
 import { lengthViolations } from './length';
 import { classRules, inferClass, mergeCons } from './model';
 import { analyzePrinciples, pairNames } from './principles';
@@ -419,6 +420,16 @@ export function analyze(board: Board, consIn?: Partial<Constraints> | null): Rep
 			const segs = n.segs.filter(s => s[0] === l);
 			const g = new Graph(segs, n.pads, n.vias, l);
 			checkGraph(ctx, g, segs, name, cls, rules, stats);
+			for (const at of duplicateTracks(segs))
+				ctx.add('RTG-13', 'P0', name, l, at, '同网同层的共线导线被等宽或更宽的导线全长覆盖。去除冗余线并复核连接。');
+			if (['GND', 'PWR_LOW', 'PWR_MAIN', 'PWR_HI', 'SW'].includes(cls)) {
+				for (const at of parallelTrackBands(segs)) {
+					const before = ctx.out.length;
+					ctx.add('RTW-11', 'P0', name, l, at, '密排同网轨迹疑似代替面铜。检查原生对象，改用绑定网络的铜区或直接宽线。', undefined, 'VF-26');
+					if (ctx.out.length > before)
+						break;
+				}
+			}
 			for (const c of g.chains) {
 				routed += c.len;
 				if (l >= 0 && l < lenByLayer.length)
@@ -633,9 +644,9 @@ export function analyze(board: Board, consIn?: Partial<Constraints> | null): Rep
 	};
 }
 
-/** 写入前闸门：只看任意角度、锐角、锐角分支 */
+/** 写入前检查方向、拐角、分支及电源密排轨迹。 */
 export function gate(board: Board, cons?: Partial<Constraints> | null): { pass: boolean; blocks: Violation[] } {
 	const rep = analyze(board, cons);
-	const blocks = rep.violations.filter(x => ['RTG-01', 'RTG-02', 'RTG-03', 'RTG-04'].includes(x.rule));
+	const blocks = rep.violations.filter(x => ['RTG-01', 'RTG-02', 'RTG-03', 'RTG-04', 'RTG-13', 'RTW-11'].includes(x.rule));
 	return { pass: !blocks.length, blocks };
 }
