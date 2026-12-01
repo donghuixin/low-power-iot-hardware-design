@@ -10,7 +10,7 @@ A Claude, Codex, and Antigravity skill for low-power IoT and mixed-signal hardwa
 
 > **觉得有用？请点右上角 ⭐ Star，或 Fork 一份自己的副本。** 规则、参考资料和布局规划器持续迭代，欢迎通过 Issue 和 Pull Request 交流改进。
 
-## 使用前必读：这不是“一句话一键出板”工具
+## 使用前必读：这不是“一句话一键出板”工具，这个工程主要是为了让初学者了解标准规范化的硬件开发
 
 DRC 为零不代表板子能用——缺少外壳约束、功能分区与布线优先级的隔夜自动布线，只会产出满板任意角斜线与长绕线的废板（复盘见 [`references/19-design-gate.md`](references/19-design-gate.md)）。因此本 skill 内置**代码级七道强制确认闸门**：
 
