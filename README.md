@@ -9,7 +9,12 @@
 A Claude, Codex, and Antigravity skill for low-power IoT and mixed-signal hardware design: requirements elicitation, part/wireless selection, schematic reliability review, power budgeting, interactive 2D/3D PCB placement & verification, routing lint/fix gates, and bring-up.
 
 > [!IMPORTANT]
-> **本仓库已停止功能更新，现有内容仍可正常使用。** 后续开发转到两个新项目：[**EdgeWright（开物）**](https://github.com/donghuixin/EdgeWright) 和 [**TraceSurgeon（游刃）**](https://github.com/leeechsh/TraceSurgeon)，欢迎 ⭐ Star 关注。
+> **本仓库已停止功能更新，现有内容仍可正常使用。** 后续开发转到两个新项目，欢迎 ⭐ Star 和 Fork：
+>
+> - **EdgeWright（开物）**：面向无线混合信号嵌入式硬件的约束驱动全流程设计 Agent
+>   https://github.com/donghuixin/EdgeWright
+> - **TraceSurgeon（游刃）**：面向无线与混合信号板卡的约束驱动局部重布线与版图快速求解引擎
+>   https://github.com/leeechsh/TraceSurgeon
 
 ## 项目状态与后续计划
 
@@ -29,7 +34,12 @@ A Claude, Codex, and Antigravity skill for low-power IoT and mixed-signal hardwa
 
 两者的分工是：EdgeWright 决定改什么，TraceSurgeon 决定怎么改。
 
-> **觉得有用？请点右上角 ⭐ Star，或 Fork 一份自己的副本。** 本仓库的内容仍可作为参考和直接使用，欢迎通过 Issue 反馈问题；新功能的讨论请到上面两个新仓库。
+### 欢迎 Star 和 Fork
+
+- 觉得本仓库有用，欢迎 ⭐ Star 或 Fork 一份自己的副本，内容仍可作为参考和直接使用；问题反馈请提 Issue。
+- 更欢迎到两个新仓库 Star、Fork 和参与开发，新功能的讨论和 Pull Request 请提交到那里：
+  - EdgeWright（开物）：https://github.com/donghuixin/EdgeWright
+  - TraceSurgeon（游刃）：https://github.com/leeechsh/TraceSurgeon
 
 ## 使用前必读：这不是“一句话一键出板”工具，这个工程主要是为了让初学者了解标准规范化的硬件开发
 
