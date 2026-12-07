@@ -8,7 +8,28 @@
 
 A Claude, Codex, and Antigravity skill for low-power IoT and mixed-signal hardware design: requirements elicitation, part/wireless selection, schematic reliability review, power budgeting, interactive 2D/3D PCB placement & verification, routing lint/fix gates, and bring-up.
 
-> **觉得有用？请点右上角 ⭐ Star，或 Fork 一份自己的副本。** 规则、参考资料和布局规划器持续迭代，欢迎通过 Issue 和 Pull Request 交流改进。
+> [!IMPORTANT]
+> **本仓库已停止功能更新，现有内容仍可正常使用。** 后续开发转到两个新项目：[**EdgeWright（开物）**](https://github.com/donghuixin/EdgeWright) 和 [**TraceSurgeon（游刃）**](https://github.com/leeechsh/TraceSurgeon)，欢迎 ⭐ Star 关注。
+
+## 项目状态与后续计划
+
+这个 skill 会保持现状：SKILL.md、参考资料、检查脚本、测试和嘉立创 EDA 扩展都留在原处，照常可以安装和使用，只是不再加新功能。已知的严重问题仍会修复。
+
+不再扩展的原因是它承担的事情太多了：需求、选型、原理图、功耗、布局、布线、丝印、bring-up 都在一个 skill 里，规则和脚本越积越多，一次加载的上下文越来越大，规则之间也开始互相牵制。实际用下来，最有价值的两部分性质完全不同，放在一起反而互相拖累：
+
+- 一部分是**理解需求、做跨域取舍、按步骤推进设计**，适合交给大模型，配合逐级确认；
+- 另一部分是**在版图上做几何计算和局部修改**，要求确定、可复现、可以放进 CI，不需要大模型。
+
+所以后续按这两部分拆成两个项目，各自精简：
+
+| 新项目 | 继承了什么 | 精简和新增了什么 |
+|---|---|---|
+| [**EdgeWright（开物）**](https://github.com/donghuixin/EdgeWright)：面向无线混合信号嵌入式硬件的约束驱动全流程设计 Agent | 逐级确认（G0–G6）、需求澄清、原理图可靠性和低功耗规则，作为每一级的检查关卡 | 去掉内嵌的布局布线几何代码，交给 TraceSurgeon；规则按射频、模拟、电源、数字四个域组织，只在需要时加载；新增从需求生成工程、模拟前端设计计算、约束锁定的增量改版；直接读写嘉立创 EDA 的 `.eprj3` 工程，通过官方 CLI 和 MCP 接入 |
+| [**TraceSurgeon（游刃）**](https://github.com/leeechsh/TraceSurgeon)：面向无线与混合信号板卡的约束驱动局部重布线与版图快速求解引擎 | 布局布线检查、局部修复、等长补偿、丝印检查的几何内核（即本仓库的 `route_lint` / `route_fix` / `length_match` 和布局布线检查扩展） | 不依赖大模型，独立成命令行、MCP 和 EDA 插件三种入口；新增锁定式局部推挤与拆线重连、按射频/模拟/电源/数字分域的跨域规则、阻抗/压降/环路面积等版图快速求解 |
+
+两者的分工是：EdgeWright 决定改什么，TraceSurgeon 决定怎么改。
+
+> **觉得有用？请点右上角 ⭐ Star，或 Fork 一份自己的副本。** 本仓库的内容仍可作为参考和直接使用，欢迎通过 Issue 反馈问题；新功能的讨论请到上面两个新仓库。
 
 ## 使用前必读：这不是“一句话一键出板”工具，这个工程主要是为了让初学者了解标准规范化的硬件开发
 
