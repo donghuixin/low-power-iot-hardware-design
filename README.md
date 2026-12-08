@@ -1,4 +1,7 @@
-# low-power-iot-hardware-design
+# EdgeWright（开物）
+开物: 无线混合信号硬件设计Agent。
+
+开物成务：从一句需求出发，造出一块能工作的板子。
 
 [![GitHub stars](https://img.shields.io/github/stars/donghuixin/low-power-iot-hardware-design?style=social)](https://github.com/donghuixin/low-power-iot-hardware-design/stargazers)
 [![GitHub forks](https://img.shields.io/github/forks/donghuixin/low-power-iot-hardware-design?style=social)](https://github.com/donghuixin/low-power-iot-hardware-design/fork)
